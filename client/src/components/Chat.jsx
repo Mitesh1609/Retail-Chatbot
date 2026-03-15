@@ -6,13 +6,14 @@ export default function Chat({ customer, setCustomer }) {
   const [messages, setMessages] = useState([
     {
       id: '1', role: 'bot',
-      text: 'Namaste! 🙏 Welcome to our shop!\n\nआप हिंदी या English में order कर सकते हैं!\n\nPlease share your name and phone number to get started.',
+      text: 'Namaste! 🙏 Welcome to our shop!\n\nPlease choose your language / कृपया अपनी भाषा चुनें:\n\n1️⃣ English\n2️⃣ Hindi\n3️⃣ Hinglish',
     }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [pendingOrder, setPendingOrder] = useState(null);
-  const [step, setStep] = useState('name'); // 'name' | 'phone' | 'chat'
+  const [step, setStep] = useState('language'); // 'language' | 'name' | 'phone' | 'chat'
+  const [tempLanguage, setTempLanguage] = useState('');
   const [tempName, setTempName] = useState('');
   const bottomRef = useRef(null);
 
@@ -26,24 +27,50 @@ export default function Chat({ customer, setCustomer }) {
 
   // Handle customer details collection
   const handleCustomerSetup = (text) => {
-    if (step === 'name') {
+    if (step === 'language') {
+      const inputLower = text.trim().toLowerCase();
+      let selectedLang = '';
+      if (inputLower.includes('english') || inputLower === '1') selectedLang = 'English';
+      else if (inputLower.includes('hindi') || inputLower === '2') selectedLang = 'Hindi';
+      else if (inputLower.includes('hinglish') || inputLower === '3') selectedLang = 'Hinglish';
+      
+      if (!selectedLang) {
+        addMessage('bot', 'Please reply with:\n1 for English\n2 for Hindi\n3 for Hinglish');
+        return;
+      }
+      setTempLanguage(selectedLang);
+      setStep('name');
+      
+      // Reply in the chosen language
+      if (selectedLang === 'English') addMessage('bot', 'Great! Please share your name to get started.');
+      if (selectedLang === 'Hindi') addMessage('bot', 'बहुत बढ़िया! शुरू करने के लिए कृपया अपना नाम बताएं।');
+      if (selectedLang === 'Hinglish') addMessage('bot', 'Badhiya! Shuru karne ke liye apna naam bataiye.');
+      
+    } else if (step === 'name') {
       if (text.trim().length < 2) {
-        addMessage('bot', 'Please enter a valid name (at least 2 characters).');
+        addMessage('bot', tempLanguage === 'Hindi' ? 'कृपया सही नाम दर्ज करें।' : 'Please enter a valid name.');
         return;
       }
       setTempName(text.trim());
       setStep('phone');
-      addMessage('bot', `Nice to meet you, ${text.trim()}! 😊\n\nPlease share your phone number:`);
+      
+      if (tempLanguage === 'Hindi') addMessage('bot', `आपसे मिलकर अच्छा लगा, ${text.trim()}! 😊\n\nकृपया अपना फोन नंबर बताएं:`);
+      else if (tempLanguage === 'Hinglish') addMessage('bot', `Nice to meet you, ${text.trim()}! 😊\n\nApna phone number share karein:`);
+      else addMessage('bot', `Nice to meet you, ${text.trim()}! 😊\n\nPlease share your phone number:`);
+
     } else if (step === 'phone') {
       const phone = text.trim().replace(/\D/g, '');
       if (phone.length !== 10) {
-        addMessage('bot', 'Please enter a valid 10-digit phone number.');
+        addMessage('bot', tempLanguage === 'Hindi' ? 'कृपया 10 अंकों का सही नंबर दर्ज करें।' : 'Please enter a valid 10-digit phone number.');
         return;
       }
-      const newCustomer = { name: tempName, phone };
+      const newCustomer = { name: tempName, phone, language: tempLanguage };
       setCustomer(newCustomer);
       setStep('chat');
-      addMessage('bot', `✅ Great! You're all set, ${tempName}!\n\nNow tell me what you'd like to order!\n\nExample: "2 rice aur 1 sugar" or "3 soaps"`);
+      
+      if (tempLanguage === 'Hindi') addMessage('bot', `✅ धन्यवाद ${tempName}!\n\nअब आप अपना ऑर्डर बता सकते हैं!\n\nउदाहरण: "2 चावल और 1 चीनी"`);
+      else if (tempLanguage === 'Hinglish') addMessage('bot', `✅ Done ${tempName}!\n\nAb aap apna order bhej sakte hain!\n\nExample: "2 rice aur 1 soap"`);
+      else addMessage('bot', `✅ Great! You're all set, ${tempName}!\n\nNow tell me what you'd like to order!\n\nExample: "2 rice and 1 sugar"`);
     }
   };
 
@@ -68,6 +95,7 @@ export default function Chat({ customer, setCustomer }) {
           message: text,
           customerName: customer?.name,
           customerPhone: customer?.phone,
+          customerLanguage: customer?.language,
         }),
       });
       const data = await res.json();
@@ -75,18 +103,32 @@ export default function Chat({ customer, setCustomer }) {
       if (data.type === 'chat') {
         addMessage('bot', data.reply);
       } else if (data.type === 'catalog') {
-        addMessage('bot', '📦 Check the Products tab to see our full catalog!');
+        const catalogMsg = customer?.language === 'Hindi' 
+          ? '📦 हमारा पूरा कैटलॉग देखने के लिए "Products" टैब चेक करें!' 
+          : customer?.language === 'Hinglish'
+          ? '📦 Hamara poora catalog dekhne ke liye "Products" tab check karein!'
+          : '📦 Check the Products tab to see our full catalog!';
+        addMessage('bot', catalogMsg);
       } else if (data.type === 'order') {
         setPendingOrder({ items: data.items, total: data.total });
-        let summary = `🛒 Here's your order:\n\n`;
+        
+        const isHi = customer?.language === 'Hindi';
+        const isHinglish = customer?.language === 'Hinglish';
+        
+        let summary = isHi ? `🛒 यह रहा आपका ऑर्डर:\n\n` : isHinglish ? `🛒 Yeh raha aapka order:\n\n` : `🛒 Here's your order:\n\n`;
+        
         data.items.forEach(item => {
           summary += `• ${item.name} x${item.quantity} = ₹${(item.price * item.quantity).toFixed(2)}\n`;
         });
-        summary += `\nTotal: ₹${data.total.toFixed(2)}`;
+        
+        summary += isHi ? `\nकुल राशि: ₹${data.total.toFixed(2)}` : isHinglish ? `\nTotal rashi: ₹${data.total.toFixed(2)}` : `\nTotal: ₹${data.total.toFixed(2)}`;
+        
         if (data.notFound?.length > 0) {
-          summary += `\n\n⚠️ Not found: ${data.notFound.join(', ')}`;
+          summary += isHi ? `\n\n⚠️ उपलब्ध नहीं है: ${data.notFound.join(', ')}` : isHinglish ? `\n\n⚠️ Available nahi hai: ${data.notFound.join(', ')}` : `\n\n⚠️ Not found: ${data.notFound.join(', ')}`;
         }
-        summary += '\n\nReply YES to confirm or NO to cancel.';
+        
+        summary += isHi ? '\n\nकन्फर्म करने के लिए ऑर्डेर कन्फर्म दबाएं या कैंसल करें।' : isHinglish ? '\n\nConfirm karne ke liye YES reply karein ya NO cancel karne ke liye.' : '\n\nReply YES to confirm or NO to cancel.';
+        
         addMessage('bot', summary);
       }
     } catch {
@@ -97,9 +139,15 @@ export default function Chat({ customer, setCustomer }) {
   };
 
   const handleConfirm = async (confirmed) => {
+    const isHi = customer?.language === 'Hindi';
+    const isHinglish = customer?.language === 'Hinglish';
+
     if (!confirmed) {
       setPendingOrder(null);
-      addMessage('bot', 'Order cancelled. Feel free to order again! 😊');
+      const cancelMsg = isHi ? 'ऑर्डर कैंसल कर दिया गया है। आप फिर से ऑर्डर कर सकते हैं! 😊' 
+                      : isHinglish ? 'Order cancel ho gaya hai. Aap phir se order kar sakte hain! 😊'
+                      : 'Order cancelled. Feel free to order again! 😊';
+      addMessage('bot', cancelMsg);
       return;
     }
 
@@ -118,12 +166,23 @@ export default function Chat({ customer, setCustomer }) {
       const data = await res.json();
       setPendingOrder(null);
       if (data.success) {
-        addMessage('bot', `✅ Order confirmed!\n\nOrder #${data.orderNumber}\n\nThank you ${customer.name}! We'll prepare your order. 🙏`);
+        const confirmMsg = isHi 
+          ? `✅ ऑर्डर कन्फर्म हो गया!\n\nऑर्डर #${data.orderNumber}\n\nधन्यवाद ${customer.name}! हम आपका ऑर्डर तैयार कर रहे हैं। 🙏`
+          : isHinglish
+          ? `✅ Order confirm ho gaya!\n\nOrder #${data.orderNumber}\n\nThank you ${customer.name}! Hum aapka order taiyaar kar rahe hain. 🙏`
+          : `✅ Order confirmed!\n\nOrder #${data.orderNumber}\n\nThank you ${customer.name}! We'll prepare your order. 🙏`;
+        addMessage('bot', confirmMsg);
       } else {
-        addMessage('bot', 'Failed to place order. Please try again!');
+        const errMsg = isHi ? 'ऑर्डर प्लेस करने में समस्या आई। कृपया फिर से प्रयास करें!' 
+                   : isHinglish ? 'Order place karne mein problem aayi. Please try again!'
+                   : 'Failed to place order. Please try again!';
+        addMessage('bot', errMsg);
       }
     } catch {
-      addMessage('bot', 'Something went wrong. Please try again!');
+      const errMsg = isHi ? 'कुछ गलत हो गया। कृपया फिर से प्रयास करें!' 
+                 : isHinglish ? 'Kuch galat ho gaya. Please try again!'
+                 : 'Something went wrong. Please try again!';
+      addMessage('bot', errMsg);
     } finally {
       setLoading(false);
     }

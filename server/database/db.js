@@ -8,11 +8,11 @@ const DB_PATH = path.join(__dirname, '../../data/retail.db');
 let db;
 
 export const getDatabase = () => {
-    if (!db) {
-        db = new Database(DB_PATH);
+  if (!db) {
+    db = new Database(DB_PATH);
 
-        // Create tables
-        db.exec(`
+    // Create tables
+    db.exec(`
       CREATE TABLE IF NOT EXISTS products (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -39,6 +39,6 @@ export const getDatabase = () => {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
-    }
-    return db;
+  }
+  return db;
 };

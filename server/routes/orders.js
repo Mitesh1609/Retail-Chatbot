@@ -8,7 +8,7 @@ const router = express.Router();
 // Chat endpoint — parses message and returns response
 router.post('/chat', async (req, res) => {
   try {
-    const { message, customerName, customerPhone } = req.body;
+    const { message, customerName, customerPhone, customerLanguage } = req.body;
 
     if (!message) {
       return res.status(400).json({ success: false, error: 'Message required' });
@@ -26,7 +26,7 @@ router.post('/chat', async (req, res) => {
     }
 
     // Parse message with Groq
-    const parsed = await parseOrder(message, products);
+    const parsed = await parseOrder(message, products, customerLanguage || 'English');
 
     if (parsed.type === 'catalog') {
       return res.json({ success: true, type: 'catalog', products });
